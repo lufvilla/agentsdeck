@@ -1,8 +1,9 @@
 import type { Agent } from "./types.ts"; import type { Forecast } from "./quota.ts";
 const C = { surface: "#1a1a19", ink: "#f0efec", ink2: "#c3c2b7", mute: "#8a897f", track: "#383835", accent: "#3987e5", good: "#0ca30c", warning: "#fab219", critical: "#d03b3b" };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
-export const uri = (svg: string) => "data:image/svg+xml," + encodeURIComponent(svg);
+// Lengths count code points, so a cut never splits an emoji: half of one makes encodeURIComponent throw.
+const cut = (s: string, n: number) => { const c = [...s]; return c.length > n ? c.slice(0, n - 1).join("") + "…" : s; };
+export const uri = (svg: string) => "data:image/svg+xml," + encodeURIComponent(svg.replace(/\p{Surrogate}/gu, "\uFFFD"));
 const T = (x: number, y: number, size: number, s: string, fill = C.ink, anchor = "start", weight = 400) =>
   `<text x="${x}" y="${y}" font-family="Helvetica Neue, Helvetica, Arial" font-size="${size}" font-weight="${weight}" fill="${fill}" text-anchor="${anchor}">${esc(s)}</text>`;
 const wrap = (w: number, h: number, body: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
@@ -12,9 +13,9 @@ export function dur(ms: number) {
 }
 /** Name on up to two lines, broken at a separator where possible. */
 function lines(name: string, n = 11): string[] {
-  if (name.length <= n) return [name];
-  const head = name.slice(0, n + 1), p = Math.max(head.lastIndexOf("-"), head.lastIndexOf("_"), head.lastIndexOf(" "), head.lastIndexOf("."));
-  const at = p >= 3 ? p : n; return [name.slice(0, at), cut(name.slice(at).replace(/^ /, ""), n)];
+  const c = [...name]; if (c.length <= n) return [name];
+  const head = c.slice(0, n + 1), p = Math.max(head.lastIndexOf("-"), head.lastIndexOf("_"), head.lastIndexOf(" "), head.lastIndexOf("."));
+  const at = p >= 3 ? p : n; return [c.slice(0, at).join(""), cut(c.slice(at).join("").replace(/^ /, ""), n)];
 }
 const LOOK: Record<string, { bg: string; fg: string; label: string; icon: string }> = {
   needs: { bg: C.warning, fg: "#0b0b0b", label: "Needs you", icon: `<path d="M-3-14h6l-1.5 17h-3zM-3 8h6v6h-6z"/>` },
