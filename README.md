@@ -24,7 +24,7 @@ No Stream Deck? Download [`demo/index.html`](demo/index.html) and open it in a b
 - A **Stream Deck +** and the Stream Deck app 7.1 or later.
 - **macOS**. The status line text in Claude Code needs `/usr/bin/jq`; check with `ls /usr/bin/jq`.
 - **Claude Code** and **[Ghostty](https://ghostty.org)**, the only supported terminal, in a recent version with AppleScript support.
-- **Git, Node and npm** to install it. This repository uses SHA-256 objects, so Git must support them (2.29 or later).
+- **Git, Node and npm** to install it.
 - Your projects in **`~/projects`**, if you want to open them from the deck.
 
 ## Installation
