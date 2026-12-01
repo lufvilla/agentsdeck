@@ -1,0 +1,59 @@
+<title>AgentsDeck</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Layout: the deck is the page. Short intro, then deck beside the terminal it jumps to; stacked on phones. */
+:root {
+  --ground: #e6e9ee; --ink: #17202b; --soft: #506072; --line: #bfc8d3; --signal: #9a6200; --focus: #1f63b5;
+  --body: "Helvetica Neue", Helvetica, Arial, sans-serif; --mono: ui-monospace, Menlo, Consolas, monospace;
+  --case: #17181a; --well: #050506; --term: #101418; --term-ink: #dfe5ea; --term-soft: #93a0ad; --lamp: #fab219;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ground: #232a33; --ink: #eef1f4; --soft: #a9b5c2; --line: #3d4855; --signal: #fab219; --focus: #7db4f5; color-scheme: dark } }
+:root[data-theme="dark"] { --ground: #232a33; --ink: #eef1f4; --soft: #a9b5c2; --line: #3d4855; --signal: #fab219; --focus: #7db4f5; color-scheme: dark }
+* { box-sizing: border-box }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.5 var(--body) }
+main { max-width: 1120px; margin: 0 auto; padding-block: 40px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 28px }
+h1 { margin: 0 0 12px; font-size: 1rem; font-weight: 700 }
+.line { margin: 0; font-size: clamp(1.7rem, 4.2vw, 2.7rem); line-height: 1.12; font-weight: 700; letter-spacing: -.02em; text-wrap: balance }
+.line em { font-style: normal; color: var(--signal) }
+.stage { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 28px; align-items: start }
+.stage > * { min-width: 0 }
+.deck { background: var(--case); border-radius: 26px; padding: 6%; display: grid; gap: 20px }
+.keys, .dials { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5%; row-gap: 14px }
+.keys button { all: unset; cursor: pointer; aspect-ratio: 1; border-radius: 16%; overflow: hidden; background: var(--well); touch-action: none; -webkit-touch-callout: none; user-select: none }
+.keys button:active, .knob:active { transform: scale(.96) }
+.keys img, .strip img { display: block; width: 100%; pointer-events: none }
+.strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--well); border-radius: 8px; overflow: hidden }
+.strip button { all: unset; cursor: pointer }
+.dial { display: flex; align-items: center; justify-content: center; gap: 2px }
+.knob { all: unset; cursor: pointer; flex: 0 0 clamp(30px, 4.6vw, 52px); aspect-ratio: 1; border-radius: 50%; background: var(--term); border: 2px solid var(--term-soft) }
+.turn { all: unset; cursor: pointer; color: var(--term-soft); padding: 8px 6px; font-size: 1.3rem }
+button:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px }
+.term { background: var(--term); color: var(--term-ink); border-radius: 10px; font: 14px/1.6 var(--mono); padding: 18px; min-height: 300px; display: flex; flex-direction: column; gap: 14px; overflow-wrap: anywhere }
+.term header { color: var(--term-soft) }
+.term pre { margin: 0; white-space: pre-wrap; font: inherit; flex: 1 }
+.term .act { display: flex; gap: 10px; flex-wrap: wrap }
+.term .act button { font: inherit; color: var(--term); background: var(--lamp); border: 0; border-radius: 6px; padding: 8px 14px; cursor: pointer }
+.notes { display: grid; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; color: var(--soft); max-width: 60ch }
+.notes b { color: var(--ink) }
+.foot { border-top: 1px solid var(--line); padding-top: 16px; margin: 0; color: var(--soft); font-size: .9rem; max-width: 75ch }
+@media (max-width: 780px) { .term { min-height: 220px } .stage { grid-template-columns: minmax(0, 1fr) } }
+</style>
+<main>
+  <div><h1>AgentsDeck</h1>
+  <p class="line">Six Claude agents running. <em>One needs you.</em> Press the glowing key.</p></div>
+  <div class="stage">
+    <section class="deck" aria-label="Simulated deck">
+      <div class="keys" id="keys"></div><div class="strip" id="strip"></div><div class="dials" id="dials"></div>
+    </section>
+    <section>
+      <div class="term" aria-live="polite"><header id="term-title"></header><pre id="term-text"></pre><div class="act" id="term-act"></div></div>
+      <ul class="notes">
+        <li><b>Press a session</b> to jump to its terminal.</li>
+        <li><b>Press an empty key</b> to open a project. Hold it to resume the last conversation.</li>
+        <li><b>Turn dial 1</b> to inspect a session. <b>Push dials 2 and 3</b> for quota details.</li>
+      </ul>
+    </section>
+  </div>
+  <p class="foot">This demo runs the plugin's own drawing, key assignment, picker and quota code in your browser. The sessions, terminal and numbers are simulated, and nothing connects to Claude. AgentsDeck is an independent project, not affiliated with Anthropic or Elgato.</p>
+</main>
+<script>/*BUNDLE*/</script>

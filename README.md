@@ -15,6 +15,10 @@ Keep track of all your Claude Code sessions from your Stream Deck, without check
 
 AgentsDeck is a plugin for the Stream Deck +. It is a personal project at an early stage (0.1.0).
 
+## Demo
+
+No Stream Deck? Download [`demo/index.html`](demo/index.html) and open it in a browser. It runs the plugin's real drawing, picker and quota code with simulated sessions. `npm run demo` rebuilds it.
+
 ## Requirements
 
 - A **Stream Deck +** and the Stream Deck app 7.1 or later.
