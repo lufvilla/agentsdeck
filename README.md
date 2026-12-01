@@ -1,4 +1,4 @@
-# Agents for Stream Deck +
+# AgentsDeck
 
 Keep track of all your Claude Code sessions from your Stream Deck, without checking tab after tab.
 
@@ -11,7 +11,7 @@ Keep track of all your Claude Code sessions from your Stream Deck, without check
 - **Open or resume projects** from the deck.
 - **Watch your quota** for the 5-hour and 7-day windows, with a forecast of whether it will last.
 
-This is a personal project at an early stage (0.1.0).
+AgentsDeck is a plugin for the Stream Deck +. It is a personal project at an early stage (0.1.0).
 
 ## Requirements
 

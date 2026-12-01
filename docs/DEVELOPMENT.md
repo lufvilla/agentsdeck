@@ -1,4 +1,4 @@
-# Development and architecture
+# AgentsDeck: development and architecture
 
 To use the plugin, see the [README](../README.md). Pending work is in [TODO.md](../TODO.md). Run all commands from the repository root.
 

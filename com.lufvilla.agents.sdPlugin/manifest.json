@@ -1,11 +1,11 @@
 {
  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
  "UUID": "com.lufvilla.agents",
- "Name": "Agents",
+ "Name": "AgentsDeck",
  "Version": "0.1.0.0",
  "Author": "lufvilla",
  "Description": "Claude Code agents and quota",
- "Category": "Agents",
+ "Category": "AgentsDeck",
  "CategoryIcon": "imgs/cat",
  "Icon": "imgs/plugin",
  "CodePath": "bin/plugin.mjs",
