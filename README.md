@@ -17,7 +17,7 @@ AgentsDeck is a plugin for the Stream Deck +. It is a personal project at an ear
 
 ## Demo
 
-No Stream Deck? Download [`demo/index.html`](demo/index.html) and open it in a browser. It runs the plugin's real drawing, picker and quota code with simulated sessions. `npm run demo` rebuilds it.
+No Stream Deck? **[Try the live demo](https://claude.ai/artifact/EcQcmbwdatjRaFTyw1cpAf)**, or download [`demo/index.html`](demo/index.html) and open it in a browser. It runs the plugin's real drawing, picker and quota code with simulated sessions. `npm run demo` rebuilds it.
 
 ## Requirements
 
