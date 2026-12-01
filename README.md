@@ -2,6 +2,10 @@
 
 Keep track of all your Claude Code sessions from your Stream Deck, without checking tab after tab.
 
+<p align="center">
+  <img src="images/streamdeck_photo.png" width="420" alt="Stream Deck + showing two Claude Code sessions on its keys and quota graphs on its touchscreen">
+</p>
+
 - **Know when you're needed:** a key flashes when a session is waiting for you or has failed.
 - **Jump to a session's terminal** with one key.
 - **Open or resume projects** from the deck.
@@ -42,6 +46,8 @@ This is a personal project at an early stage (0.1.0).
 4. Open a new Claude Code session in Ghostty and send a message. The first time you jump to a session, macOS asks for permission to control Ghostty: allow it.
 
 ## Keys
+
+![The same layout in the Stream Deck app, with two finished sessions in green](images/streamdeck_app.png)
 
 Each session has its own key and keeps it until the session ends.
 
