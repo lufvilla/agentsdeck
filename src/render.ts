@@ -69,6 +69,18 @@ export function quota(title: string, f: Forecast | undefined, len: number, now: 
     `<path d="${line}" stroke="${col}" stroke-width="2" fill="none" stroke-linejoin="round"/><circle cx="${px(now).toFixed(1)}" cy="${py(f.used).toFixed(1)}" r="4" fill="${col}" stroke="${C.surface}" stroke-width="2"/>`;
   return seg(head + T(12, 62, 34, `${Math.round(f.used)}%`, C.ink, "start", 700) + g + mark + T(f.level === "good" ? 12 : 32, 86, 13, note, C.ink2) + meter(12, 92, 176, f.used, col));
 }
+export function resetAlert(title: string, off: boolean): string {
+  const bg = off ? C.surface : C.good, fg = off ? C.good : "#ffffff";
+  return wrap(200, 100, `<rect width="200" height="100" fill="${bg}"/>` + (off ? `<rect x="3" y="3" width="194" height="94" fill="none" stroke="${C.good}" stroke-width="4"/>` : "") +
+    T(12, 24, 14, title, fg) + T(12, 58, 24, "Limit reset", fg, "start", 700) + T(12, 82, 13, "Push to dismiss", fg));
+}
+export function project(path: string | undefined): string {
+  if (!path) return wrap(144, 144, `<rect width="144" height="144" fill="#0b0b0b"/>`);
+  const ls = lines(path.split("/").pop() ?? path);
+  return wrap(144, 144, `<rect width="144" height="144" fill="#1a1a19"/><rect x="3" y="3" width="138" height="138" fill="none" stroke="${C.accent}" stroke-width="3"/><path d="M26 22h18l6 7h24v22H26z" fill="${C.accent}"/>` +
+    ls.map((l, i) => T(72, (ls.length > 1 ? 80 : 92) + i * 25, 22, l, C.ink, "middle", 700)).join("") + T(72, 131, 15, "Hold to resume", C.ink2, "middle"));
+}
+export const cancel = () => wrap(144, 144, `<rect width="144" height="144" fill="#2a2a28"/><path d="M52 42l20 20 20-20 8 8-20 20 20 20-8 8-20-20-20 20-8-8 20-20-20-20z" fill="${C.ink2}"/>` + T(72, 131, 18, "Cancel", C.ink2, "middle"));
 export function page(p: number, pages: number, off: number, note?: string): string {
   return seg(T(12, 20, 14, "Cursor", C.ink2) + T(12, 42, 14, "Not set up", C.mute) +
     (note ? T(12, 68, 13, cut(note, 27), C.warning) : off ? `<path d="M0-8L9 8H-9z" fill="${C.warning}" transform="translate(21 64)"/>` + T(36, 69, 14, `${off} on other pages`) : "") +

@@ -1,9 +1,9 @@
 import streamDeck, { DeviceType, SingletonAction, type DialAction, type KeyAction } from "@elgato/streamdeck";
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os"; import { join } from "node:path"; import { randomBytes } from "node:crypto";
 import { ClaudeProvider, parseHook, parseStatus, type SessionFile } from "./claude.ts";
 import { Quota, LENGTH } from "./quota.ts"; import { Slots, PAGE, byUrgency, wantsYou } from "./slots.ts";
-import { listen, PORT } from "./server.ts"; import { focus } from "./ghostty.ts"; import * as R from "./render.ts";
+import { listen, PORT } from "./server.ts"; import { focus, launch } from "./ghostty.ts"; import { Picker, CANCEL } from "./picker.ts"; import * as R from "./render.ts";
 import type { Agent, Sample } from "./types.ts";
 const log = streamDeck.logger, HOME = join(homedir(), ".streamdeck-agents"), SESSIONS = join(homedir(), ".claude", "sessions");
 const HIST = join(HOME, "history.json"), HEADER = join(HOME, "token.header");
@@ -16,6 +16,16 @@ function token(): string {
 function history(): Sample[] { try { const h = JSON.parse(readFileSync(HIST, "utf8")); return Array.isArray(h) ? h : []; } catch { return []; } }
 const claude = new ClaudeProvider(), quota = new Quota(history()), slots = new Slots();
 let agents: Agent[] = [], page = 0, selected: string | undefined, selectedAt = 0, note: string | undefined;
+const picker = new Picker();
+const PROJECTS = join(homedir(), "projects");
+/** Newest first; read when the picker opens, so nothing is stored. */
+function projects(): string[] {
+  try {
+    return readdirSync(PROJECTS).filter((n) => !n.startsWith(".")).map((n) => join(PROJECTS, n))
+      .flatMap((p) => { try { const s = statSync(p); return s.isDirectory() ? [{ p, m: s.mtimeMs }] : []; } catch { return []; } })
+      .sort((a, b) => b.m - a.m).map((x) => x.p);
+  } catch { return []; }
+}
 const more = { five: false, seven: false };
 
 function refresh() {
@@ -45,13 +55,16 @@ function draw() {
   const now = Date.now(), off = Math.floor(now / 500) % 2 === 1;
   for (const a of keys.actions) {
     if (!a.isKey() || !a.coordinates) continue;
-    const g = find(slots.at(page * PAGE + a.coordinates.row * 4 + a.coordinates.column));
+    const i = a.coordinates.row * 4 + a.coordinates.column;
+    if (picker.isOpen(now)) { put(a.id, i === CANCEL ? R.cancel() : R.project(picker.at(i)), (u) => a.setImage(u)); continue; }
+    const g = find(slots.at(page * PAGE + i));
     put(a.id, R.key(g, now, !!g && wantsYou(g) && off, !!g && g.key === selected), (u) => a.setImage(u));
   }
   for (const a of dials.actions) {
     if (!a.isDial()) continue;
     const sel = find(selected), c = a.coordinates.column;
     const svg = c === 0 ? (sel ? R.detail(sel, now) : R.overview(agents))
+      : c === 1 && quota.resetAlert("five", now) ? R.resetAlert("Claude 5h", off) : c === 2 && quota.resetAlert("seven", now) ? R.resetAlert("Claude 7d", off)
       : c === 1 ? R.quota("Claude 5h", quota.forecast("five", now), LENGTH.five, now, more.five)
       : c === 2 ? R.quota("Claude 7d", quota.forecast("seven", now), LENGTH.seven, now, more.seven)
       : R.page(page, slots.pages, agents.filter((x) => wantsYou(x) && Math.floor(slots.indexOf(x.key) / PAGE) !== page).length, note);
@@ -62,14 +75,27 @@ function tick() { try { refresh(); draw(); } catch (e) { log.error(`tick: ${e in
 
 class Keys extends SingletonAction {
   override readonly manifestId = "com.lufvilla.agents.slot";
-  override onWillAppear(ev: any) { drawn.delete(ev.action.id); }
+  override onWillAppear(ev: any) { drawn.delete(ev.action.id); installed(); }
   override onKeyDown(ev: any) {
-    const c = ev.action.coordinates; if (c) return jump(find(slots.at(page * PAGE + c.row * 4 + c.column)), ev.action);
+    const c = ev.action.coordinates, now = Date.now(); if (!c) return;
+    const i = c.row * 4 + c.column;
+    if (picker.isOpen(now)) return picker.down(i, now);
+    const a = find(slots.at(page * PAGE + i));
+    if (a) return jump(a, ev.action);
+    const list = projects(); if (!list.length) return ev.action.showAlert();
+    picker.open(list, now); draw();
+  }
+  override async onKeyUp(ev: any) {
+    const c = ev.action.coordinates; if (!c) return;
+    const choice = picker.up(c.row * 4 + c.column, Date.now());
+    if (!choice) return;
+    draw();
+    if (choice !== "cancel" && !(await launch(choice.path, choice.resume))) { log.warn("launch failed"); await ev.action.showAlert(); }
   }
 }
 class Dials extends SingletonAction {
   override readonly manifestId = "com.lufvilla.agents.dial";
-  override onWillAppear(ev: any) { drawn.delete(ev.action.id); }
+  override onWillAppear(ev: any) { drawn.delete(ev.action.id); installed(); }
   override onDialRotate(ev: any) {
     const c = ev.action.coordinates.column, d = Math.sign(ev.payload.ticks);
     if (c === 0 && agents.length) {
@@ -86,6 +112,8 @@ class Dials extends SingletonAction {
   private push(ev: any) {
     const c = ev.action.coordinates.column;
     if (c === 0) return jump(find(selected) ?? byUrgency(agents)[0], ev.action);
+    const w = c === 1 ? "five" : c === 2 ? "seven" : undefined;
+    if (w && quota.resetAlert(w, Date.now())) { quota.dismissReset(w); return draw(); }
     if (c === 1) more.five = !more.five; if (c === 2) more.seven = !more.seven; if (c === 3) page = 0;
     draw();
   }
@@ -99,12 +127,14 @@ listen(token(), (path, body) => {
 }).then(() => log.info(`listening on 127.0.0.1:${PORT}`), (e) => { note = "Hook listener is off"; log.error(`listen failed: ${e.code}`); });
 setInterval(tick, 500);
 streamDeck.connect();
-// Stream Deck installs a bundled profile when asked to switch to it. Ask once, and never steal the deck again.
-const OFFERED = join(HOME, "profile-offered");
+// Stream Deck installs a bundled profile when asked to switch to it. Ask once per start until our actions
+// have actually appeared on the deck (bundled or hand-made profile), then never again.
+const OFFERED = join(HOME, "profile-installed");
+function installed() { if (!existsSync(OFFERED)) save(OFFERED, "1"); }
 const offer = async () => {
   if (existsSync(OFFERED) || [...keys.actions].length || [...dials.actions].length) return;
   for (const d of streamDeck.devices) if (d.isConnected && d.type === DeviceType.StreamDeckPlus) {
-    try { await streamDeck.profiles.switchToProfile(d.id, "profiles/Agents"); save(OFFERED, "1"); log.info("offered profile"); } catch (e) { log.error(`profile: ${e instanceof Error ? e.message : "error"}`); }
+    try { await streamDeck.profiles.switchToProfile(d.id, "profiles/Agents"); log.info("asked to install profile"); } catch (e) { log.error(`profile: ${e instanceof Error ? e.message : "error"}`); }
   }
 };
 setTimeout(offer, 3000);

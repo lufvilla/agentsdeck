@@ -28,6 +28,13 @@ export class Quota {
     this.samples = this.samples.filter((x) => now - x.t < KEEP);
     return true;
   }
+  private dismissed = new Map<Which, number>();
+  /** A limit you had hit has reset, and no newer reading shows you've resumed. */
+  resetAlert(which: Which, now: number): boolean {
+    const w = this.samples.at(-1)?.[which];
+    return !!w && w.used >= 99 && now >= w.resetsAt && now - w.resetsAt < 2 * 3600e3 && this.dismissed.get(which) !== w.resetsAt;
+  }
+  dismissReset(which: Which) { const w = this.samples.at(-1)?.[which]; if (w) this.dismissed.set(which, w.resetsAt); }
   forecast(which: Which, now: number): Forecast | undefined {
     const cur = this.samples.at(-1)?.[which];
     if (!cur) return;
