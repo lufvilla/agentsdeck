@@ -62,12 +62,15 @@ const after = JSON.stringify(s, null, 2) + "\n";
 if (JSON.stringify(JSON.parse(before)) === JSON.stringify(s)) console.log("settings.json already matches.");
 else {
   const d = mkdtempSync(join(tmpdir(), "agents-"));
-  writeFileSync(join(d, "a"), before, { mode: 0o600 });
-  writeFileSync(join(d, "b"), after, { mode: 0o600 });
+  // Only changed lines, and no env values: people paste this output into issues.
+  const shown = (v) =>
+    JSON.stringify(v.env ? { ...v, env: Object.fromEntries(Object.keys(v.env).map((k) => [k, "(hidden)"])) } : v, null, 2) + "\n";
+  writeFileSync(join(d, "a"), shown(JSON.parse(before)), { mode: 0o600 });
+  writeFileSync(join(d, "b"), shown(s), { mode: 0o600 });
   console.log(
     spawnSync(
       "/usr/bin/diff",
-      ["-u", "-L", "settings.json (now)", "-L", "settings.json (new)", join(d, "a"), join(d, "b")],
+      ["-U0", "-L", "settings.json (now)", "-L", "settings.json (new)", join(d, "a"), join(d, "b")],
       { encoding: "utf8" },
     ).stdout,
   );
