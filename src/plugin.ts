@@ -3,10 +3,10 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync
 import { homedir } from "node:os"; import { join } from "node:path"; import { randomBytes } from "node:crypto";
 import { ClaudeProvider, parseHook, parseStatus, type SessionFile } from "./claude.ts";
 import { Quota, LENGTH } from "./quota.ts"; import { Slots, PAGE, byUrgency, wantsYou } from "./slots.ts";
-import { listen, PORT } from "./server.ts"; import { focus, launch } from "./ghostty.ts"; import { Picker, CANCEL } from "./picker.ts"; import * as R from "./render.ts";
+import { listen } from "./server.ts"; import { focus, launch } from "./ghostty.ts"; import { Picker, CANCEL } from "./picker.ts"; import * as R from "./render.ts";
 import type { Agent, Sample } from "./types.ts";
 const log = streamDeck.logger, HOME = join(homedir(), ".streamdeck-agents"), SESSIONS = join(homedir(), ".claude", "sessions");
-const HIST = join(HOME, "history.json"), HEADER = join(HOME, "token.header");
+const HIST = join(HOME, "history.json"), HEADER = join(HOME, "token.header"), SOCKET = join(HOME, "agents.sock");
 mkdirSync(HOME, { recursive: true, mode: 0o700 }); chmodSync(HOME, 0o700);
 const save = (p: string, s: string) => { writeFileSync(p + ".tmp", s, { mode: 0o600 }); renameSync(p + ".tmp", p); };
 function token(): string {
@@ -124,7 +124,7 @@ listen(token(), (path, body) => {
   if (path === "/hook") { const e = parseHook(body); if (e) claude.hook(e, Date.now()); }
   else { const s = parseStatus(body); if (s) { claude.status(s); if (quota.add(Date.now(), s.five, s.seven)) save(HIST, JSON.stringify(quota.samples)); } }
   tick(); setTimeout(tick, 150); // the session file is sometimes written just after the hook
-}).then(() => log.info(`listening on 127.0.0.1:${PORT}`), (e) => { note = "Hook listener is off"; log.error(`listen failed: ${e.code}`); });
+}, SOCKET).then(() => log.info("listening"), (e) => { note = "Hook listener is off"; log.error(`listen failed: ${e.code}`); });
 setInterval(tick, 500);
 streamDeck.connect();
 // Stream Deck installs a bundled profile when asked to switch to it. Ask once per start until our actions

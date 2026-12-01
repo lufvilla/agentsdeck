@@ -1,6 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { request } from "node:http";
+import { mkdtempSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
 import { ClaudeProvider, parseHook, parseStatus } from "../src/claude.ts";
 import { Slots, byUrgency } from "../src/slots.ts";
 import { Quota } from "../src/quota.ts";
@@ -150,11 +154,11 @@ test("no forecast too early in a window", () => {
 });
 test("listener rejects bad token, origin, host, size and junk", async () => {
   const got: any[] = [];
-  const s = await listen("tok", (_, b) => got.push(b), 0);
-  const port = (s.address() as any).port;
+  const socket = join(mkdtempSync(join(tmpdir(), "agents-")), "s");
+  const s = await listen("tok", (_, b) => got.push(b), socket);
   const go = (headers: any, body = '{"a":1}', path = "/hook") =>
     new Promise<number>((ok, no) => {
-      const q = request({ host: "127.0.0.1", port, path, method: "POST", headers }, (r) => {
+      const q = request({ socketPath: socket, host: "127.0.0.1", path, method: "POST", headers }, (r) => {
         r.resume();
         ok(r.statusCode!);
       });
@@ -173,4 +177,16 @@ test("listener rejects bad token, origin, host, size and junk", async () => {
   assert.equal(await go(t), 204);
   assert.equal(got.length, 1);
   s.close();
+});
+test("socket is private, a live one is kept and a stale one replaced", async () => {
+  const socket = join(mkdtempSync(join(tmpdir(), "agents-")), "s");
+  const s = await listen("tok", () => {}, socket);
+  assert.equal(statSync(socket).mode & 0o777, 0o600);
+  await assert.rejects(listen("tok", () => {}, socket), { code: "EADDRINUSE" });
+  s.close();
+  // a process that dies without cleaning up leaves the file behind
+  const die = `require("net").createServer().listen(process.argv[1], () => process.kill(process.pid, "SIGKILL"))`;
+  spawnSync(process.execPath, ["-e", die, socket]);
+  assert.ok(statSync(socket).isSocket());
+  (await listen("tok", () => {}, socket)).close();
 });

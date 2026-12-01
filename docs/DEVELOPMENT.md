@@ -26,7 +26,7 @@ npm run setup -- --dry-run                      # show the settings diff, change
 
 ```
 Claude Code ── hooks ───────> hook.sh ───────┐
-            └─ status line ─> statusline.sh ─┤ POST 127.0.0.1:47831 + token
+            └─ status line ─> statusline.sh ─┤ POST agents.sock + token
 ~/.claude/sessions/<pid>.json ──────┐        │
                 (every 500 ms)      v        v
                                 plugin.ts <─ server.ts
@@ -70,13 +70,14 @@ Claude Code ── hooks ───────> hook.sh ───────┐
 
 ### Privacy and security
 
-- The server listens only on `127.0.0.1` and requires `POST`, the right host, the token and no `Origin`. The body is limited to 1 MB.
+- The server listens only on a Unix socket in `~/.streamdeck-agents`, which other accounts can't reach or replace, and requires `POST`, the right host, the token and no `Origin`. The body is limited to 1 MB.
 - Hooks send the full event to the local plugin, which keeps only the fields it needs: prompts, commands and replies are dropped when parsed. A test covers this.
 - Each send from a bridge script is capped at 1 s, and errors are ignored if the plugin isn't running.
 - The project folder is passed to Ghostty as a working directory, never typed into the shell.
 
 | File in `~/.streamdeck-agents` (mode 0700) | Contents |
 |---|---|
+| `agents.sock` | Socket the bridge scripts send to, mode 0600 |
 | `token.header` | Random token, mode 0600 |
 | `history.json` | Quota history |
 | `profile-installed` | Marker that the actions have appeared on the deck |

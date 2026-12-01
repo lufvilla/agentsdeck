@@ -1,9 +1,15 @@
 import { createServer, type Server } from "node:http";
+import { connect } from "node:net"; import { chmodSync, rmSync } from "node:fs";
 import { createHash, timingSafeEqual } from "node:crypto";
-export const PORT = 47831;
 const MAX = 1024 * 1024;
 const same = (a: string, b: string) => timingSafeEqual(createHash("sha256").update(a).digest(), createHash("sha256").update(b).digest());
-export function listen(token: string, on: (path: "/hook" | "/status", body: unknown) => void, port = PORT): Promise<Server> {
+/** Is another plugin instance answering? A crash leaves the socket file behind with nobody listening. */
+const alive = (path: string) => new Promise<boolean>((ok) => {
+  const c = connect(path, () => { c.destroy(); ok(true); });
+  c.on("error", () => ok(false));
+});
+/** A Unix socket in a 0700 folder: unlike a port, no other account can take its place and receive the events. */
+export async function listen(token: string, on: (path: "/hook" | "/status", body: unknown) => void, socket: string): Promise<Server> {
   const s = createServer((q, r) => {
     const end = (code: number) => { r.writeHead(code, { Connection: "close" }).end(); };
     const host = (q.headers.host ?? "").split(":")[0];
@@ -22,5 +28,7 @@ export function listen(token: string, on: (path: "/hook" | "/status", body: unkn
     });
   });
   s.requestTimeout = 5000;
-  return new Promise((ok, no) => { s.once("error", no); s.listen(port, "127.0.0.1", () => ok(s)); });
+  if (await alive(socket)) throw Object.assign(new Error("already listening"), { code: "EADDRINUSE" });
+  rmSync(socket, { force: true });
+  return new Promise((ok, no) => { s.once("error", no); s.listen(socket, () => { chmodSync(socket, 0o600); ok(s); }); });
 }

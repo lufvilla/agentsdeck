@@ -93,7 +93,7 @@ Dial 4 says "Cursor: Not set up" because Cursor isn't supported yet.
 
 ## Privacy
 
-The plugin keeps its data on your Mac. Claude Code sends it events over a local connection protected by a token. The plugin discards your prompts, commands and replies. In `~/.streamdeck-agents` it stores only its scripts, the token, a setup marker and up to 14 days of quota history.
+The plugin keeps its data on your Mac. Claude Code sends it events over a private local socket that other accounts on your Mac can't reach, protected by a token. The plugin discards your prompts, commands and replies. In `~/.streamdeck-agents` it stores only its scripts, the token, a setup marker and up to 14 days of quota history.
 
 ## Troubleshooting
 
@@ -105,7 +105,7 @@ The plugin keeps its data on your Mac. Claude Code sends it events over a local 
 | Quota says "Read … ago" or "… old" | The reading is stale. It updates with your next message |
 | Alert when pressing a session | Check that it's in Ghostty and that Stream Deck may control it, under System Settings → Privacy & Security → Automation |
 | Alert when pressing an empty key | Check that `~/projects` exists and contains folders |
-| "Hook listener is off" | The listener couldn't start, usually because port 47831 is in use. Free it and run `npx streamdeck restart com.lufvilla.agents` |
+| "Hook listener is off" | The listener couldn't start, usually because another copy of the plugin is running. Run `npx streamdeck restart com.lufvilla.agents` |
 | The profile didn't appear | Add the **Agent** (keys) and **Agent dial** (dials) actions by hand |
 
 ## Updating
