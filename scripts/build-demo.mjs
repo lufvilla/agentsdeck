@@ -2,7 +2,7 @@
 import { build } from "esbuild";
 import { readFileSync, writeFileSync } from "node:fs";
 
-const out = await build({ entryPoints: ["demo/demo.ts"], bundle: true, write: false, format: "iife", target: "es2022", minify: true });
+const out = await build({ entryPoints: ["demo/demo.ts"], bundle: true, write: false, format: "iife", target: "es2022", minify: true, tsconfigRaw: "{}" });
 const js = out.outputFiles[0].text.replaceAll("</script", "<\\/script");
 const body = readFileSync("demo/template.html", "utf8").replace("/*BUNDLE*/", () => js);
 const head = '<!doctype html>\n<html lang="en">\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n';
