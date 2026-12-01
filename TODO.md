@@ -39,8 +39,6 @@ Found by reading the code; none reproduced yet.
 ## Cleanup
 
 - [ ] Remove or use what is read but unused: `effort`, `notification` and `agentType`.
-- [ ] Decide what to do with `spike/`. **Before deleting it**, review `ProfilesV3-backup-20261130-210436`: git ignores it, so it can't be recovered from the repository.
-- [ ] Delete `~/.streamdeck-agents/profile-offered`, unused by the current code.
 - [ ] Clean up old `settings.json` backups: `setup` creates one per run.
 
 ## Ideas

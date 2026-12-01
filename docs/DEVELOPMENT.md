@@ -7,7 +7,7 @@ Everything in this project is written in English: code, documentation and commit
 ## Development
 
 ```sh
-npm test                                        # 18 tests, no Stream Deck needed
+npm test                                        # unit tests, no Stream Deck needed
 npm run typecheck
 npm run build
 npx streamdeck restart com.lufvilla.agents      # load the new build
@@ -50,7 +50,6 @@ Claude Code ── hooks ───────> hook.sh ───────┐
 | `src/types.ts` | Shared types and the `Provider` interface |
 | `bridge/` | Scripts run by Claude Code |
 | `scripts/` | Build and hook installation |
-| `spike/` | Local prototype, ignored by git. Contains a backup of Stream Deck profiles |
 
 ### Where state comes from
 

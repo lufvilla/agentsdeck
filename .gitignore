@@ -3,3 +3,5 @@ spike/
 *.sdPlugin/bin/
 *.sdPlugin/logs/
 .DS_Store
+.env*
+*.agents-backup-*
