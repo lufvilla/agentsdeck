@@ -1,0 +1,5 @@
+node_modules/
+spike/
+*.sdPlugin/bin/
+*.sdPlugin/logs/
+.DS_Store
