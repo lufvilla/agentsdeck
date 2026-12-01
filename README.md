@@ -1,5 +1,7 @@
 # AgentsDeck
 
+**Six Claude agents running. One needs you. Press the glowing key.**
+
 Keep track of all your Claude Code sessions from your Stream Deck, without checking tab after tab.
 
 <p align="center">
