@@ -30,7 +30,6 @@ Found by reading the code; none reproduced yet.
 
 ## Tests and tooling
 
-- [ ] Add a `tsconfig.json` and a `typecheck` script. TypeScript is installed, but nothing runs it.
 - [ ] Test `setup.mjs`: install, repeat, uninstall, and leave other hooks alone.
 - [ ] Test `render.ts`, `ghostty.ts` and `plugin.ts`, which have no tests. `plugin.ts` mixes logic with side effects on import, so they need separating.
 - [ ] Add scripts for `link`, `restart`, `validate` and `pack`.

@@ -8,7 +8,8 @@
     "test": "node --test test/*.test.ts",
     "setup": "node scripts/setup.mjs install",
     "uninstall-hooks": "node scripts/setup.mjs uninstall",
-    "demo": "node scripts/build-demo.mjs"
+    "demo": "node scripts/build-demo.mjs",
+    "typecheck": "tsc"
   },
   "dependencies": {
     "@elgato/streamdeck": "3.0.6"

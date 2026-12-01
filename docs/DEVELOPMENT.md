@@ -8,6 +8,7 @@ Everything in this project is written in English: code, documentation and commit
 
 ```sh
 npm test                                        # 18 tests, no Stream Deck needed
+npm run typecheck
 npm run build
 npx streamdeck restart com.lufvilla.agents      # load the new build
 npx streamdeck validate com.lufvilla.agents.sdPlugin
@@ -19,7 +20,7 @@ npm run setup -- --dry-run                      # show the settings diff, change
 - `bin/` isn't versioned, so build after cloning.
 - The profile is generated only if missing. To recreate it, delete the `.streamDeckProfile` and rebuild.
 - Logs are in `com.lufvilla.agents.sdPlugin/logs/`.
-- esbuild doesn't check types.
+- esbuild doesn't check types; `npm run typecheck` does.
 
 ## Architecture
 
