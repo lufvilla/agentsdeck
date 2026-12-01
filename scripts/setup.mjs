@@ -7,6 +7,7 @@ import {
   chmodSync,
   existsSync,
   realpathSync,
+  renameSync,
   rmSync,
   mkdtempSync,
   statSync,
@@ -101,7 +102,10 @@ if (existsSync(file)) {
   copyFileSync(file, b);
   console.log("Backup:", b);
 }
-writeFileSync(file, after, { mode: md });
+// Write beside it and rename, so a crash never leaves a truncated file.
+const tmp = `${file}.agents-${process.pid}.tmp`;
+writeFileSync(tmp, after, { mode: md });
+renameSync(tmp, file);
 if (mode === "uninstall")
   for (const f of ["hook.sh", "statusline.sh"]) rmSync(join(HOME, f), { force: true });
 console.log(
