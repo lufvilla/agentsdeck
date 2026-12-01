@@ -32,8 +32,8 @@ No Stream Deck? Download [`demo/index.html`](demo/index.html) and open it in a b
 1. Download and build the plugin. Keep the folder somewhere permanent, because Stream Deck loads the plugin from it:
 
    ```sh
-   git clone https://github.com/lufvilla/agent-streamdeck-plugin.git
-   cd agent-streamdeck-plugin
+   git clone https://github.com/lufvilla/agentsdeck.git
+   cd agentsdeck
    npm ci
    npm run build
    npx streamdeck link com.lufvilla.agents.sdPlugin
