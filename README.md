@@ -131,4 +131,4 @@ This removes only what the plugin added to your Claude Code settings, and its sc
 
 ---
 
-Want to change it? See [how it works](docs/DEVELOPMENT.md) and [what's left to do](TODO.md).
+Want to change it? Read [how it works](docs/HOW_IT_WORKS.md), [the development guide](docs/DEVELOPMENT.md) and [what's left to do](TODO.md).
