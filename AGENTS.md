@@ -1,5 +1,9 @@
 # Agents
 
+## Commits
+
+Use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) in English, for example `refactor(deck): move key handling into the Deck`. Types and rules are in `docs/DEVELOPMENT.md`.
+
 ## Agent skills
 
 ### Issue tracker

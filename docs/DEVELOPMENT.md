@@ -4,6 +4,8 @@ To use the plugin, see the [README](../README.md). Pending work is in [TODO.md](
 
 Everything in this project is written in English: code, documentation and commit messages.
 
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/): `<type>(<optional scope>): <description>`, with the description in the imperative and lowercase, for example `fix(deck): acknowledge only after focus`. Types: `feat`, `fix`, `refactor`, `perf`, `test`, `docs`, `build`, `ci`, `chore`. Mark breaking changes with `!` after the type.
+
 ## Development
 
 ```sh
