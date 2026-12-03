@@ -26,7 +26,6 @@ Found by reading the code; none reproduced yet.
 
 ## Tests and tooling
 
-- [ ] Test `setup.mjs`: install, repeat, uninstall, and leave other hooks alone.
 - [ ] Test `render.ts` and `ghostty.ts`, which have no direct tests. Deck behaviour is tested in `test/deck.test.ts`; what is left in `plugin.ts` is SDK wiring and persistence.
 - [ ] Add scripts for `link`, `restart`, `validate` and `pack`.
 - [ ] The build doesn't regenerate an existing profile, so its version doesn't follow `package.json`.

@@ -55,7 +55,7 @@ Claude Code ── hooks ───────> hook.sh ───────┐
 | `src/render.ts` | Draws keys and touchscreen as SVG |
 | `src/types.ts` | Shared types and the `Provider` interface |
 | `bridge/` | Scripts run by Claude Code |
-| `scripts/` | Build and hook installation |
+| `scripts/` | Build and hook installation (`settings.mjs` holds the settings.json edit, tested on its own) |
 
 ### Where state comes from
 
