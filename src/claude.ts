@@ -1,4 +1,8 @@
-import type { Agent, AgentState, Provider } from "./types.ts";
+import { readdirSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { processes as realProcesses } from "./processes.ts";
+import type { Agent, AgentState, Provider, Window } from "./types.ts";
 
 export interface SessionFile {
   pid: number; sessionId: string; cwd: string; startedAt: number; procStart: string; kind: string;
@@ -34,6 +38,15 @@ export function parseStatus(b: any): StatusInfo | undefined {
     costUsd: num(b.cost?.total_cost_usd), effort: str(b.effort?.level, 12), five: win(b.rate_limits?.five_hour), seven: win(b.rate_limits?.seven_day) };
 }
 
+/** How the provider sees processes. startedAt resolves to `ps -o lstart` in UTC, or undefined if it couldn't tell. */
+export interface Processes {
+  alive(pid: number): boolean;
+  startedAt(pid: number): Promise<string | undefined>;
+}
+export interface ClaudeOptions { sessions?: string; processes?: Processes; account?: string }
+export interface QuotaReading { five?: Window; seven?: Window }
+const sameStart = (a: string, b: string) => a.trim().replace(/\s+/g, " ") === b.trim().replace(/\s+/g, " ");
+
 interface Turn { outcome: "none" | "done" | "failed"; at: number; acked: boolean; asking: number; prompted: number; subs: Set<string>; bg: string[] }
 
 export class ClaudeProvider implements Provider {
@@ -41,16 +54,59 @@ export class ClaudeProvider implements Provider {
   private turns = new Map<string, Turn>();
   private info = new Map<string, StatusInfo>();
   private last = new Map<string, { state: AgentState; since: number }>();
+  /** Per pid:procStart: checking, confirmed, or a reused pid (ghost). */
+  private checked = new Map<string, "checking" | "ok" | "ghost">();
+  private sessions: string;
+  private processes: Processes;
   account: string;
-  constructor(account = "default") { this.account = account; }
+  constructor(o: ClaudeOptions = {}) {
+    this.sessions = o.sessions ?? join(homedir(), ".claude", "sessions");
+    this.processes = o.processes ?? realProcesses;
+    this.account = o.account ?? "default";
+  }
 
   private turn(id: string): Turn {
     let t = this.turns.get(id);
     if (!t) this.turns.set(id, (t = { outcome: "none", at: 0, acked: false, asking: 0, prompted: 0, subs: new Set(), bg: [] }));
     return t;
   }
+  /** Reads the sessions folder. A new session shows at once and is dropped if its pid turns out to be reused. */
+  refresh() {
+    const files: SessionFile[] = [];
+    try {
+      for (const n of readdirSync(this.sessions)) {
+        if (!/^\d+\.json$/.test(n)) continue;
+        try {
+          const f = JSON.parse(readFileSync(join(this.sessions, n), "utf8"));
+          if (typeof f?.pid === "number" && this.processes.alive(f.pid)) files.push(f);
+        } catch { /* half-written */ }
+      }
+    } catch { /* no sessions folder yet */ }
+    const keys = new Set(files.map(keyOf));
+    for (const k of this.checked.keys()) if (!keys.has(k)) this.checked.delete(k);
+    for (const f of files) this.check(f);
+    this.setFiles(files.filter((f) => this.checked.get(keyOf(f)) !== "ghost"));
+  }
+  /** Feeds a /hook or /status body. Returns the quota reading a status carries, if any. */
+  receive(path: "/hook" | "/status", body: unknown, now: number): QuotaReading | undefined {
+    if (path === "/hook") { const e = parseHook(body); if (e) this.hook(e, now); return; }
+    const s = parseStatus(body);
+    if (!s) return;
+    this.status(s);
+    return s.five || s.seven ? { five: s.five, seven: s.seven } : undefined;
+  }
+  private check(f: SessionFile) {
+    const k = keyOf(f);
+    if (this.checked.has(k)) return;
+    this.checked.set(k, "checking");
+    const retry = () => { if (this.checked.get(k) === "checking") this.checked.delete(k); };
+    this.processes.startedAt(f.pid).then((start) => {
+      if (start === undefined) return retry();
+      if (this.checked.has(k)) this.checked.set(k, sameStart(start, f.procStart) ? "ok" : "ghost");
+    }, retry);
+  }
   /** Session files are the source of truth for busy/idle/waiting: Esc fires no hook. */
-  setFiles(files: SessionFile[]) {
+  private setFiles(files: SessionFile[]) {
     this.files = files.filter((f) => f.kind === "interactive");
     const live = new Set(this.files.map((f) => f.sessionId)), keys = new Set(this.files.map(keyOf));
     for (const id of this.info.keys()) if (!live.has(id)) this.info.delete(id);
@@ -64,7 +120,7 @@ export class ClaudeProvider implements Provider {
       if (f.status === "idle") t.subs.clear(); // Esc kills foreground subagents without a hook
     }
   }
-  hook(e: HookEvent, now: number) {
+  private hook(e: HookEvent, now: number) {
     const t = this.turn(e.sessionId);
     switch (e.event) {
       case "UserPromptSubmit": t.outcome = "none"; t.acked = false; t.asking = 0; t.prompted = now; break;
@@ -79,7 +135,7 @@ export class ClaudeProvider implements Provider {
       case "SessionEnd": this.turns.delete(e.sessionId); this.info.delete(e.sessionId); break;
     }
   }
-  status(s: StatusInfo) { this.info.set(s.sessionId, s); }
+  private status(s: StatusInfo) { this.info.set(s.sessionId, s); }
 
   private derive(f: SessionFile, t: Turn): AgentState {
     let s = f.status;
@@ -92,7 +148,7 @@ export class ClaudeProvider implements Provider {
     return t.outcome === "done" && !t.acked ? "done" : "idle";
   }
   agents(now: number): Agent[] {
-    return this.files.map((f) => {
+    return this.files.filter((f) => this.checked.get(keyOf(f)) !== "ghost").map((f) => {
       const t = this.turn(f.sessionId), i = this.info.get(f.sessionId), key = keyOf(f), state = this.derive(f, t);
       const prev = this.last.get(key);
       const since = prev?.state === state ? prev.since : prev ? now : (f.statusUpdatedAt ?? now);

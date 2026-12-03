@@ -29,11 +29,11 @@ npm run setup -- --dry-run                      # show the settings diff, change
 ```
 Claude Code ── hooks ───────> hook.sh ───────┐
             └─ status line ─> statusline.sh ─┤ POST agents.sock + token
-~/.claude/sessions/<pid>.json ──────┐        │
-                (every 500 ms)      v        v
+                                             v
                                 plugin.ts <─ server.ts
-                     claude.ts (state) · quota.ts (forecast)
-                                    │
+                                    │ (events, every 500 ms)
+~/.claude/sessions/<pid>.json ──> claude.ts (state) · quota.ts (forecast)
+                     processes.ts ──┘       │
                                  deck.ts ── slots.ts · picker.ts · render.ts
                                     │
                plugin.ts (adapter) ──> Stream Deck +
@@ -44,7 +44,8 @@ Claude Code ── hooks ───────> hook.sh ───────┐
 |---|---|
 | `src/plugin.ts` | Stream Deck adapter: 500 ms loop, SDK actions, persistence and profile installation |
 | `src/deck.ts` | What every key and dial shows and does: pages, selection, picker, quota dials |
-| `src/claude.ts` | Parses hooks, status line and session files; derives state |
+| `src/claude.ts` | Reads session files, drops reused pids, parses hooks and status line; derives state |
+| `src/processes.ts` | Process liveness and start time (`kill -0`, `ps`) |
 | `src/slots.ts` | Stable key assignment, pages and urgency order |
 | `src/quota.ts` | History, pace, forecast and reset alert |
 | `src/picker.ts` | Project picker logic, used by the Deck |

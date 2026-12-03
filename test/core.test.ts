@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { request } from "node:http";
-import { mkdtempSync, statSync } from "node:fs";
+import { mkdtempSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -20,74 +20,87 @@ const f = (o = {}) => ({
   statusUpdatedAt: 1,
   ...o,
 });
-const h = (e: string, o = {}) => parseHook({ hook_event_name: e, session_id: "s", ...o })!;
+/** A provider reading a temp sessions folder, with fake processes: pid 1 started at "p". */
+function fixture() {
+  const dir = mkdtempSync(join(tmpdir(), "sessions-"));
+  const started = new Map<number, string | undefined>([[1, "p"]]), dead = new Set<number>();
+  let checks = 0;
+  const p = new ClaudeProvider({
+    sessions: dir,
+    processes: { alive: (pid) => !dead.has(pid), startedAt: async (pid) => { checks++; return started.get(pid); } },
+  });
+  const write = (o = {}) => { const x = f(o); writeFileSync(join(dir, `${x.pid}.json`), JSON.stringify(x)); p.refresh(); };
+  const hook = (e: string, o = {}, now = 0) => p.receive("/hook", { hook_event_name: e, session_id: "s", ...o }, now);
+  return { p, write, hook, started, dead, checks: () => checks };
+}
+const settle = () => new Promise((ok) => setImmediate(ok));
 const st = (p: ClaudeProvider) => p.agents(1e6)[0].state;
 test("turn lifecycle, ack and new prompt", () => {
-  const p = new ClaudeProvider();
-  p.setFiles([f({ status: "busy" })]);
-  p.hook(h("UserPromptSubmit"), 10);
+  const { p, write, hook } = fixture();
+  write({ status: "busy" });
+  hook("UserPromptSubmit", {}, 10);
   assert.equal(st(p), "working");
-  p.hook(h("Stop", { background_tasks: [] }), 100);
-  p.setFiles([f({ statusUpdatedAt: 101 })]);
+  hook("Stop", { background_tasks: [] }, 100);
+  write({ statusUpdatedAt: 101 });
   assert.equal(st(p), "done");
   p.acknowledge("1:p");
   assert.equal(st(p), "idle");
-  p.setFiles([f({ status: "busy", statusUpdatedAt: 200 })]);
+  write({ status: "busy", statusUpdatedAt: 200 });
   assert.equal(st(p), "working");
 });
 test("late busy file does not erase a finished turn", () => {
-  const p = new ClaudeProvider();
-  p.hook(h("Stop"), 100);
-  p.setFiles([f({ status: "busy", statusUpdatedAt: 50 })]);
-  p.setFiles([f({ statusUpdatedAt: 105 })]);
+  const { p, write, hook } = fixture();
+  hook("Stop", {}, 100);
+  write({ status: "busy", statusUpdatedAt: 50 });
+  write({ statusUpdatedAt: 105 });
   assert.equal(st(p), "done");
 });
 test("waiting needs you; Esc (no hook) goes idle", () => {
-  const p = new ClaudeProvider();
-  p.hook(h("UserPromptSubmit"), 1);
-  p.setFiles([f({ status: "waiting" })]);
+  const { p, write, hook } = fixture();
+  hook("UserPromptSubmit", {}, 1);
+  write({ status: "waiting" });
   assert.equal(st(p), "needs");
   p.acknowledge("1:p");
   assert.equal(st(p), "needs");
-  p.setFiles([f()]);
+  write();
   assert.equal(st(p), "idle");
 });
 test("running background tasks are not done", () => {
-  const p = new ClaudeProvider();
-  p.setFiles([f()]);
-  p.hook(h("Stop", { background_tasks: [{ id: "b", status: "running", command: "secret" }] }), 5);
+  const { p, write, hook } = fixture();
+  write();
+  hook("Stop", { background_tasks: [{ id: "b", status: "running", command: "secret" }] }, 5);
   assert.equal(st(p), "background");
   assert.equal(p.agents(9)[0].badge, 1);
-  p.hook(h("Stop", { background_tasks: [] }), 6);
+  hook("Stop", { background_tasks: [] }, 6);
   assert.equal(st(p), "done");
 });
 test("subagents counted by id despite stray stops", () => {
-  const p = new ClaudeProvider();
-  p.setFiles([f({ status: "busy", statusUpdatedAt: 9 })]);
-  p.hook(h("SubagentStart", { agent_id: "a" }), 1);
-  p.hook(h("SubagentStop", { agent_id: "zz", agent_type: "" }), 2);
+  const { p, write, hook } = fixture();
+  write({ status: "busy", statusUpdatedAt: 9 });
+  hook("SubagentStart", { agent_id: "a" }, 1);
+  hook("SubagentStop", { agent_id: "zz", agent_type: "" }, 2);
   assert.equal(p.agents(9)[0].badge, 1);
-  p.hook(h("SubagentStop", { agent_id: "a" }), 3);
+  hook("SubagentStop", { agent_id: "a" }, 3);
   assert.equal(p.agents(9)[0].badge, 0);
 });
 test("failure stays until new prompt", () => {
-  const p = new ClaudeProvider();
-  p.setFiles([f()]);
-  p.hook(h("StopFailure"), 5);
+  const { p, write, hook } = fixture();
+  write();
+  hook("StopFailure", {}, 5);
   assert.equal(st(p), "failed");
   p.acknowledge("1:p");
   assert.equal(st(p), "failed");
-  p.hook(h("UserPromptSubmit"), 6);
+  hook("UserPromptSubmit", {}, 6);
   assert.equal(st(p), "idle");
 });
 test("unknown status format falls back to hooks", () => {
-  const p = new ClaudeProvider();
-  p.setFiles([f({ status: undefined })]);
-  p.hook(h("UserPromptSubmit"), 5);
+  const { p, write, hook } = fixture();
+  write({ status: undefined });
+  hook("UserPromptSubmit", {}, 5);
   assert.equal(st(p), "working");
-  p.hook(h("PermissionRequest"), 6);
+  hook("PermissionRequest", {}, 6);
   assert.equal(st(p), "needs");
-  p.hook(h("Stop"), 7);
+  hook("Stop", {}, 7);
   assert.equal(st(p), "done");
 });
 test("private text is dropped", () => {
@@ -103,6 +116,53 @@ test("private text is dropped", () => {
     parseStatus({ session_id: "s", session_name: "SECRET", transcript_path: "SECRET" }),
   ]);
   assert.ok(!s.includes("SECRET"));
+});
+test("a dead pid is not shown, and only interactive sessions are", () => {
+  const { p, write, dead } = fixture();
+  write({ kind: "sdk" });
+  assert.equal(p.agents(0).length, 0);
+  dead.add(1);
+  write();
+  assert.equal(p.agents(0).length, 0);
+});
+test("a reused pid shows until checked, then disappears", async () => {
+  const { p, write, started } = fixture();
+  started.set(1, "another process");
+  write();
+  assert.equal(p.agents(0).length, 1);
+  await settle();
+  assert.equal(p.agents(0).length, 0);
+  p.refresh();
+  assert.equal(p.agents(0).length, 0);
+});
+test("each session is checked once", async () => {
+  const { p, write, checks } = fixture();
+  write();
+  await settle();
+  p.refresh(); p.refresh();
+  await settle();
+  assert.equal(checks(), 1);
+  assert.equal(p.agents(0).length, 1);
+});
+test("a check that fails keeps the session and retries", async () => {
+  const { p, write, started, checks } = fixture();
+  started.set(1, undefined);
+  write();
+  await settle();
+  assert.equal(p.agents(0).length, 1);
+  p.refresh();
+  await settle();
+  assert.equal(checks(), 2);
+});
+test("a status event updates the agent and returns its quota reading", () => {
+  const { p, write } = fixture();
+  write();
+  const q = p.receive("/status", { session_id: "s", model: { display_name: "Opus" }, rate_limits: { five_hour: { used_percentage: 40, resets_at: 100 } } }, 0);
+  assert.deepEqual(q, { five: { used: 40, resetsAt: 100_000 }, seven: undefined });
+  assert.equal(p.agents(0)[0].model, "Opus");
+  assert.equal(p.receive("/status", { session_id: "s" }, 0), undefined);
+  assert.equal(p.receive("/hook", { hook_event_name: "Stop", session_id: "s" }, 0), undefined);
+  assert.equal(p.receive("/status", "junk", 0), undefined);
 });
 test("slots are stable and reuse gaps", () => {
   const a = (key: string, startedAt: number) => ({ key, startedAt, state: "idle", since: 0 }) as any;

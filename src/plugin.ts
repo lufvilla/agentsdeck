@@ -1,11 +1,11 @@
 import streamDeck, { DeviceType, SingletonAction, type DialAction, type KeyAction } from "@elgato/streamdeck";
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os"; import { join } from "node:path"; import { randomBytes } from "node:crypto";
-import { ClaudeProvider, parseHook, parseStatus, type SessionFile } from "./claude.ts";
+import { ClaudeProvider } from "./claude.ts";
 import { Quota } from "./quota.ts"; import { Deck } from "./deck.ts";
 import { listen } from "./server.ts"; import { focus, launch } from "./ghostty.ts"; import { uri } from "./render.ts";
 import type { Sample } from "./types.ts";
-const log = streamDeck.logger, HOME = join(homedir(), ".streamdeck-agents"), SESSIONS = join(homedir(), ".claude", "sessions");
+const log = streamDeck.logger, HOME = join(homedir(), ".streamdeck-agents");
 const HIST = join(HOME, "history.json"), HEADER = join(HOME, "token.header"), SOCKET = join(HOME, "agents.sock");
 mkdirSync(HOME, { recursive: true, mode: 0o700 }); chmodSync(HOME, 0o700);
 const save = (p: string, s: string) => { writeFileSync(p + ".tmp", s, { mode: 0o600 }); renameSync(p + ".tmp", p); };
@@ -26,16 +26,6 @@ function projects(): string[] {
 const claude = new ClaudeProvider(), quota = new Quota(history());
 const deck = new Deck({ provider: claude, quota, terminal: { focus, launch }, projects });
 
-function refresh() {
-  const files: SessionFile[] = [];
-  try {
-    for (const n of readdirSync(SESSIONS)) {
-      if (!/^\d+\.json$/.test(n)) continue;
-      try { const f = JSON.parse(readFileSync(join(SESSIONS, n), "utf8")); process.kill(f.pid, 0); files.push(f); } catch { /* dead or half-written */ }
-    }
-  } catch { /* no sessions folder yet */ }
-  claude.setFiles(files);
-}
 // Redraw only what changed, so flashing (1 Hz) is the only steady traffic.
 const drawn = new Map<string, string>();
 function put(id: string, svg: string, send: (u: string) => Promise<void>) {
@@ -54,7 +44,7 @@ function draw() {
     if (d) put(a.id, d.svg, (u) => a.setFeedback({ canvas: u }));
   }
 }
-function tick() { try { refresh(); draw(); } catch (e) { log.error(`tick: ${e instanceof Error ? e.message : "error"}`); } }
+function tick() { try { claude.refresh(); draw(); } catch (e) { log.error(`tick: ${e instanceof Error ? e.message : "error"}`); } }
 /** Draw at once, then again when the press settles; alert on the control that was pressed. */
 async function press(done: Promise<boolean>, act: KeyAction<any> | DialAction<any>) {
   tick();
@@ -82,8 +72,8 @@ class Dials extends SingletonAction {
 const keys = new Keys(), dials = new Dials();
 streamDeck.actions.registerAction(keys); streamDeck.actions.registerAction(dials);
 listen(token(), (path, body) => {
-  if (path === "/hook") { const e = parseHook(body); if (e) claude.hook(e, Date.now()); }
-  else { const s = parseStatus(body); if (s) { claude.status(s); if (quota.add(Date.now(), s.five, s.seven)) save(HIST, JSON.stringify(quota.samples)); } }
+  const now = Date.now(), q = claude.receive(path, body, now);
+  if (q && quota.add(now, q.five, q.seven)) save(HIST, JSON.stringify(quota.samples));
   tick(); setTimeout(tick, 150); // the session file is sometimes written just after the hook
 }, SOCKET).then(() => log.info("listening"), (e) => { deck.setNote("Hook listener is off"); log.error(`listen failed: ${e.code}`); });
 setInterval(tick, 500);
