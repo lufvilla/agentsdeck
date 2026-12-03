@@ -14,7 +14,6 @@ There is a place reserved for these, but they aren't implemented.
 Found by reading the code; none reproduced yet.
 
 - [ ] **Ghost sessions.** `refresh` only checks that the pid exists. If an old session file remains and macOS reuses the pid, a nonexistent session appears. Compare with `procStart`. (`src/plugin.ts`)
-- [ ] **Marked as seen even if the jump fails.** `jump` acknowledges before focusing; if Ghostty fails, the alert is lost. (`src/plugin.ts`)
 - [ ] **A `done` can be lost.** Jumping to a `background` session acknowledges it; if its tasks end through `SubagentStop`, it goes straight to `idle`. (`src/claude.ts`)
 - [ ] **A dismissed reset alert comes back** if the plugin restarts within 2 hours: the dismissal is only in memory. (`src/quota.ts`)
 - [ ] **The overview omits `idle`** when all five groups have sessions: it shows four rows. (`src/render.ts`)
@@ -31,7 +30,7 @@ Found by reading the code; none reproduced yet.
 ## Tests and tooling
 
 - [ ] Test `setup.mjs`: install, repeat, uninstall, and leave other hooks alone.
-- [ ] Test `render.ts`, `ghostty.ts` and `plugin.ts`, which have no tests. `plugin.ts` mixes logic with side effects on import, so they need separating.
+- [ ] Test `render.ts` and `ghostty.ts`, which have no direct tests. Deck behaviour is tested in `test/deck.test.ts`; what is left in `plugin.ts` is SDK wiring, persistence and session-file reading.
 - [ ] Add scripts for `link`, `restart`, `validate` and `pack`.
 - [ ] The build doesn't regenerate an existing profile, so its version doesn't follow `package.json`.
 - [ ] Follow the README from scratch on a clean machine.

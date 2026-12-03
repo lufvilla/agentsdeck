@@ -30,20 +30,22 @@ Claude Code ── hooks ───────> hook.sh ───────┐
 ~/.claude/sessions/<pid>.json ──────┐        │
                 (every 500 ms)      v        v
                                 plugin.ts <─ server.ts
+                     claude.ts (state) · quota.ts (forecast)
                                     │
-             claude.ts (state) · slots.ts (keys) · quota.ts (forecast)
+                                 deck.ts ── slots.ts · picker.ts · render.ts
                                     │
-               render.ts (SVG) ──> Stream Deck +
+               plugin.ts (adapter) ──> Stream Deck +
                ghostty.ts (AppleScript) ──> Ghostty
 ```
 
 | File | Responsibility |
 |---|---|
-| `src/plugin.ts` | Ties everything together: 500 ms loop, actions, persistence and profile installation |
+| `src/plugin.ts` | Stream Deck adapter: 500 ms loop, SDK actions, persistence and profile installation |
+| `src/deck.ts` | What every key and dial shows and does: pages, selection, picker, quota dials |
 | `src/claude.ts` | Parses hooks, status line and session files; derives state |
 | `src/slots.ts` | Stable key assignment, pages and urgency order |
 | `src/quota.ts` | History, pace, forecast and reset alert |
-| `src/picker.ts` | Project picker logic |
+| `src/picker.ts` | Project picker logic, used by the Deck |
 | `src/server.ts` | Local HTTP listener |
 | `src/ghostty.ts` | Focuses a terminal by tty and opens sessions |
 | `src/render.ts` | Draws keys and touchscreen as SVG |

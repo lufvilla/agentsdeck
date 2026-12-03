@@ -1,8 +1,8 @@
 /** Browser demo: simulated sessions drawn by the plugin's real modules. */
-import * as R from "../src/render.ts";
-import { Picker, CANCEL } from "../src/picker.ts";
-import { Quota, LENGTH } from "../src/quota.ts";
-import { PAGE, Slots, byUrgency, wantsYou } from "../src/slots.ts";
+import { uri } from "../src/render.ts";
+import { Deck } from "../src/deck.ts";
+import { Quota } from "../src/quota.ts";
+import { PAGE } from "../src/slots.ts";
 import type { Agent, AgentState } from "../src/types.ts";
 
 const MIN = 60e3, HOUR = 60 * MIN, boot = Date.now();
@@ -25,9 +25,7 @@ const fiveReset = boot + 2 * HOUR, sevenReset = boot + 3 * 24 * HOUR;
 for (let i = 18; i >= 0; i--) {
   quota.add(boot - i * 10 * MIN, { used: 58 - i * 2.8, resetsAt: fiveReset }, { used: 41 - i * 0.2, resetsAt: sevenReset });
 }
-const slots = new Slots(), picker = new Picker();
-const more = { five: false, seven: false };
-let page = 0, selected: string | undefined, selectedAt = 0, open: string | undefined;
+let open: string | undefined;
 const find = (key?: string) => agents.find((a) => a.key === key);
 function set(a: Agent, state: AgentState) { a.state = state; a.since = Date.now(); a.acked = false; if (state !== "working") a.badge = 0; }
 
@@ -51,13 +49,26 @@ function terminal() {
     act.append(b);
   }
 }
-function jump(a?: Agent) {
-  if (!a) return;
-  open = a.key;
-  a.acked = true;
-  if (a.state === "done") set(a, "idle");
-  draw();
-}
+// Stand-ins for Claude and the terminal: acknowledging marks a finished turn as seen, focusing opens the session's panel.
+const deck = new Deck({
+  provider: {
+    agents: () => agents,
+    acknowledge(key) { const a = find(key); if (a) { a.acked = true; if (a.state === "done") set(a, "idle"); } },
+  },
+  quota,
+  terminal: {
+    async focus(pid) { const a = agents.find((x) => x.pid === pid); if (a) open = a.key; return !!a; },
+    async launch(path, resume) {
+      const a = make(path.split("/").pop()!, resume ? "working" : "idle", 0);
+      a.since = Date.now(); agents.push(a); open = a.key;
+      if (resume) setTimeout(() => { set(a, "done"); draw(); }, 6000);
+      return true;
+    },
+  },
+  projects: () => PROJECTS,
+  flashing: () => !still.matches,
+});
+async function press(done: Promise<boolean>) { draw(); await done; draw(); }
 
 const image = (host: HTMLElement) => host.appendChild(Object.assign(document.createElement("img"), { alt: "", draggable: false }));
 function button(host: HTMLElement, id: string, label: string, cls = "") {
@@ -67,25 +78,8 @@ function button(host: HTMLElement, id: string, label: string, cls = "") {
 }
 const keyButtons = Array.from({ length: PAGE }, (_, i) => {
   const b = button($("keys"), `key-${i}`, "Key"), img = image(b);
-  let picking = false;
-  const down = () => {
-    const now = Date.now();
-    picking = picker.isOpen(now);
-    if (picking) return picker.down(i, now);
-    const a = find(slots.at(page * PAGE + i));
-    if (a) return jump(a);
-    picker.open(PROJECTS, now); draw();
-  };
-  const up = () => {
-    const choice = picker.up(i, Date.now());
-    if (!choice) return;
-    if (choice !== "cancel") {
-      const a = make(choice.path.split("/").pop()!, choice.resume ? "working" : "idle", 0);
-      a.since = Date.now(); agents.push(a); open = a.key;
-      if (choice.resume) setTimeout(() => { set(a, "done"); draw(); }, 6000);
-    }
-    draw();
-  };
+  const down = () => press(deck.keyDown(i, Date.now()));
+  const up = () => press(deck.keyUp(i, Date.now()));
   b.onpointerdown = (e) => { if (e.button === 0) down(); };
   b.onpointerup = up;
   b.oncontextmenu = (e) => e.preventDefault();
@@ -93,47 +87,25 @@ const keyButtons = Array.from({ length: PAGE }, (_, i) => {
   b.onkeyup = (e) => { if (e.key === "Enter" || e.key === " ") up(); };
   return { b, img };
 });
-function push(c: number) {
-  if (c === 0) jump(find(selected) ?? byUrgency(agents)[0]);
-  if (c === 1) more.five = !more.five;
-  if (c === 2) more.seven = !more.seven;
-  if (c === 3) page = 0;
-  draw();
-}
-function turn(c: number, d: number) {
-  if (c === 0) {
-    const l = byUrgency(agents), i = l.findIndex((a) => a.key === selected);
-    selected = l[i < 0 ? 0 : (i + d + l.length) % l.length].key; selectedAt = Date.now();
-    page = Math.floor(slots.indexOf(selected) / PAGE);
-  } else if (c === 3) page = Math.max(0, Math.min(slots.pages - 1, page + d));
-  draw();
-}
+function turn(c: number, d: number) { deck.dialRotate(c, d, Date.now()); draw(); }
 const segments = ["Sessions", "5-hour quota", "7-day quota", "Pages"].map((name, c) => {
   const s = button($("strip"), `segment-${c}`, name), img = image(s);
-  s.onclick = () => { if (c === 0) { selected = undefined; draw(); } else push(c); };
+  s.onclick = () => press(deck.touchTap(c, Date.now()));
   const d = $("dials").appendChild(Object.assign(document.createElement("div"), { className: "dial" }));
   const turns = c === 0 || c === 3;
   if (turns) { const l = button(d, `left-${c}`, `${name}: turn left`, "turn"); l.textContent = "‹"; l.onclick = () => turn(c, -1); }
-  button(d, `push-${c}`, `${name}: push`, "knob").onclick = () => push(c);
+  button(d, `push-${c}`, `${name}: push`, "knob").onclick = () => press(deck.dialPush(c, Date.now()));
   if (turns) { const r = button(d, `right-${c}`, `${name}: turn right`, "turn"); r.textContent = "›"; r.onclick = () => turn(c, 1); }
   return img;
 });
-function put(img: HTMLImageElement, svg: string) { const u = R.uri(svg); if (img.getAttribute("src") !== u) img.src = u; }
+function put(img: HTMLImageElement, svg: string) { const u = uri(svg); if (img.getAttribute("src") !== u) img.src = u; }
 function draw() {
-  const now = Date.now(), off = !still.matches && Math.floor(now / 500) % 2 === 1;
-  slots.update(agents);
-  if (now - selectedAt > 15e3) selected = undefined;
+  const f = deck.frame(Date.now());
   keyButtons.forEach(({ b, img }, i) => {
-    const a = find(slots.at(page * PAGE + i)), picking = picker.isOpen(now);
-    put(img, picking ? (i === CANCEL ? R.cancel() : R.project(picker.at(i))) : R.key(a, now, !!a && wantsYou(a) && off, !!a && a.key === selected));
-    const label = picking ? (i === CANCEL ? "Cancel" : `Open ${picker.at(i)?.split("/").pop() ?? "nothing"}`) : a ? `${a.name}: ${a.state}` : "Empty key: open a project";
-    if (b.getAttribute("aria-label") !== label) b.setAttribute("aria-label", label);
+    put(img, f.keys[i].svg);
+    if (b.getAttribute("aria-label") !== f.keys[i].label) b.setAttribute("aria-label", f.keys[i].label);
   });
-  const sel = find(selected);
-  put(segments[0], sel ? R.detail(sel, now) : R.overview(agents));
-  put(segments[1], R.quota("Claude 5h", quota.forecast("five", now), LENGTH.five, now, more.five));
-  put(segments[2], R.quota("Claude 7d", quota.forecast("seven", now), LENGTH.seven, now, more.seven));
-  put(segments[3], R.page(page, slots.pages, agents.filter((x) => wantsYou(x) && Math.floor(slots.indexOf(x.key) / PAGE) !== page).length));
+  segments.forEach((img, c) => put(img, f.dials[c].svg));
   terminal();
 }
 draw();
