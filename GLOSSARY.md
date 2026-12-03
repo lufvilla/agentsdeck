@@ -56,3 +56,9 @@ _Avoid_: Prediction, estimate
 
 **Reset alert**:
 The notice that a Quota window you had filled has reset.
+
+## The plugin
+
+**Plugin home**:
+The plugin's private folder on the Mac, where it keeps its token, quota history and setup markers.
+_Avoid_: Data dir, config folder

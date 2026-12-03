@@ -1,19 +1,10 @@
 import streamDeck, { DeviceType, SingletonAction, type DialAction, type KeyAction } from "@elgato/streamdeck";
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
-import { homedir } from "node:os"; import { join } from "node:path"; import { randomBytes } from "node:crypto";
-import { ClaudeProvider } from "./claude.ts";
+import { readdirSync, statSync } from "node:fs";
+import { homedir } from "node:os"; import { join } from "node:path";
+import { ClaudeProvider } from "./claude.ts"; import { PluginHome } from "./home.ts";
 import { Quota } from "./quota.ts"; import { Deck } from "./deck.ts";
 import { listen } from "./server.ts"; import { focus, launch } from "./ghostty.ts"; import { uri } from "./render.ts";
-import type { Sample } from "./types.ts";
-const log = streamDeck.logger, HOME = join(homedir(), ".streamdeck-agents");
-const HIST = join(HOME, "history.json"), HEADER = join(HOME, "token.header"), SOCKET = join(HOME, "agents.sock");
-mkdirSync(HOME, { recursive: true, mode: 0o700 }); chmodSync(HOME, 0o700);
-const save = (p: string, s: string) => { writeFileSync(p + ".tmp", s, { mode: 0o600 }); renameSync(p + ".tmp", p); };
-function token(): string {
-  try { const m = /^X-Agents-Token: ([0-9a-f]{64})\s*$/.exec(readFileSync(HEADER, "utf8")); if (m) { chmodSync(HEADER, 0o600); return m[1]; } } catch {}
-  const t = randomBytes(32).toString("hex"); save(HEADER, `X-Agents-Token: ${t}\n`); return t;
-}
-function history(): Sample[] { try { const h = JSON.parse(readFileSync(HIST, "utf8")); return Array.isArray(h) ? h : []; } catch { return []; } }
+const log = streamDeck.logger, home = new PluginHome();
 const PROJECTS = join(homedir(), "projects");
 /** Newest first; read when the picker opens, so nothing is stored. */
 function projects(): string[] {
@@ -23,7 +14,7 @@ function projects(): string[] {
       .sort((a, b) => b.m - a.m).map((x) => x.p);
   } catch { return []; }
 }
-const claude = new ClaudeProvider(), quota = new Quota(history());
+const claude = new ClaudeProvider(), quota = new Quota(home.quotaStore());
 const deck = new Deck({ provider: claude, quota, terminal: { focus, launch }, projects });
 
 // Redraw only what changed, so flashing (1 Hz) is the only steady traffic.
@@ -71,19 +62,18 @@ class Dials extends SingletonAction {
 }
 const keys = new Keys(), dials = new Dials();
 streamDeck.actions.registerAction(keys); streamDeck.actions.registerAction(dials);
-listen(token(), (path, body) => {
+listen(home.token(), (path, body) => {
   const now = Date.now(), q = claude.receive(path, body, now);
-  if (q && quota.add(now, q.five, q.seven)) save(HIST, JSON.stringify(quota.samples));
+  if (q) quota.add(now, q.five, q.seven);
   tick(); setTimeout(tick, 150); // the session file is sometimes written just after the hook
-}, SOCKET).then(() => log.info("listening"), (e) => { deck.setNote("Hook listener is off"); log.error(`listen failed: ${e.code}`); });
+}, home.socket).then(() => log.info("listening"), (e) => { deck.setNote("Hook listener is off"); log.error(`listen failed: ${e.code}`); });
 setInterval(tick, 500);
 streamDeck.connect();
 // Stream Deck installs a bundled profile when asked to switch to it. Ask once per start until our actions
 // have actually appeared on the deck (bundled or hand-made profile), then never again.
-const OFFERED = join(HOME, "profile-installed");
-function installed() { if (!existsSync(OFFERED)) save(OFFERED, "1"); }
+const installed = () => home.markProfileInstalled();
 const offer = async () => {
-  if (existsSync(OFFERED) || [...keys.actions].length || [...dials.actions].length) return;
+  if (home.profileInstalled || [...keys.actions].length || [...dials.actions].length) return;
   for (const d of streamDeck.devices) if (d.isConnected && d.type === DeviceType.StreamDeckPlus) {
     try { await streamDeck.profiles.switchToProfile(d.id, "profiles/Agents"); log.info("asked to install profile"); } catch (e) { log.error(`profile: ${e instanceof Error ? e.message : "error"}`); }
   }

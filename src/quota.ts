@@ -13,11 +13,27 @@ function merge(prev: Window | undefined, next: Window | undefined): Window | und
   if (next.resetsAt < prev.resetsAt - 60e3) return prev;
   return next.used >= prev.used ? next : prev;
 }
+/** What Quota keeps between restarts: readings, and which reset alerts were dismissed (by the reset time). */
+export interface QuotaState { samples: Sample[]; dismissed: Partial<Record<Which, number>> }
+export interface QuotaStore { load(): QuotaState; save(state: QuotaState): void }
+const memory = (): QuotaStore => {
+  let state: QuotaState = { samples: [], dismissed: {} };
+  return { load: () => state, save: (s) => { state = s; } };
+};
 export class Quota {
   samples: Sample[];
   seen = 0;
-  constructor(samples: Sample[] = []) { this.samples = samples; this.seen = samples.at(-1)?.t ?? 0; }
-  /** Returns true when history changed and should be saved. */
+  private store: QuotaStore;
+  private dismissed: Partial<Record<Which, number>>;
+  constructor(store: QuotaStore = memory()) {
+    this.store = store;
+    const s = store.load();
+    this.samples = [...s.samples];
+    this.dismissed = { ...s.dismissed };
+    this.seen = this.samples.at(-1)?.t ?? 0;
+  }
+  private save() { this.store.save({ samples: this.samples, dismissed: this.dismissed }); }
+  /** Returns true when history changed; it is saved then. */
   add(now: number, five?: Window, seven?: Window): boolean {
     if (!five && !seven) return false;
     this.seen = now;
@@ -26,15 +42,20 @@ export class Quota {
     if (p && same(p.five, s.five) && same(p.seven, s.seven) && now - p.t < 5 * 60e3) return false;
     this.samples.push(s);
     this.samples = this.samples.filter((x) => now - x.t < KEEP);
+    this.save();
     return true;
   }
-  private dismissed = new Map<Which, number>();
   /** A limit you had hit has reset, and no newer reading shows you've resumed. */
   resetAlert(which: Which, now: number): boolean {
     const w = this.samples.at(-1)?.[which];
-    return !!w && w.used >= 99 && now >= w.resetsAt && now - w.resetsAt < 2 * 3600e3 && this.dismissed.get(which) !== w.resetsAt;
+    return !!w && w.used >= 99 && now >= w.resetsAt && now - w.resetsAt < 2 * 3600e3 && this.dismissed[which] !== w.resetsAt;
   }
-  dismissReset(which: Which) { const w = this.samples.at(-1)?.[which]; if (w) this.dismissed.set(which, w.resetsAt); }
+  dismissReset(which: Which) {
+    const w = this.samples.at(-1)?.[which];
+    if (!w || this.dismissed[which] === w.resetsAt) return;
+    this.dismissed[which] = w.resetsAt;
+    this.save();
+  }
   forecast(which: Which, now: number): Forecast | undefined {
     const cur = this.samples.at(-1)?.[which];
     if (!cur) return;

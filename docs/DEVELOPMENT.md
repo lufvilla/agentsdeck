@@ -42,7 +42,8 @@ Claude Code ── hooks ───────> hook.sh ───────┐
 
 | File | Responsibility |
 |---|---|
-| `src/plugin.ts` | Stream Deck adapter: 500 ms loop, SDK actions, persistence and profile installation |
+| `src/plugin.ts` | Stream Deck adapter: 500 ms loop, SDK actions and profile installation |
+| `src/home.ts` | The plugin home folder: token, quota state, profile marker, socket path |
 | `src/deck.ts` | What every key and dial shows and does: pages, selection, picker, quota dials |
 | `src/claude.ts` | Reads session files, drops reused pids, parses hooks and status line; derives state |
 | `src/processes.ts` | Process liveness and start time (`kill -0`, `ps`) |
@@ -83,6 +84,6 @@ Claude Code ── hooks ───────> hook.sh ───────┐
 |---|---|
 | `agents.sock` | Socket the bridge scripts send to, mode 0600 |
 | `token.header` | Random token, mode 0600 |
-| `history.json` | Quota history |
+| `quota.json` | Quota history (14 days) and dismissed reset alerts, mode 0600. Replaces `history.json`, which is migrated on first load |
 | `profile-installed` | Marker that the actions have appeared on the deck |
 | `hook.sh`, `statusline.sh` | Copies of `bridge/` |

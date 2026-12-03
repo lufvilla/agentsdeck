@@ -14,11 +14,9 @@ There is a place reserved for these, but they aren't implemented.
 Found by reading the code; none reproduced yet.
 
 - [ ] **A `done` can be lost.** Jumping to a `background` session acknowledges it; if its tasks end through `SubagentStop`, it goes straight to `idle`. (`src/claude.ts`)
-- [ ] **A dismissed reset alert comes back** if the plugin restarts within 2 hours: the dismissal is only in memory. (`src/quota.ts`)
 - [ ] **The overview omits `idle`** when all five groups have sessions: it shows four rows. (`src/render.ts`)
 - [ ] **The listener doesn't retry** if the port is in use at startup. (`src/plugin.ts`)
 - [ ] **The profile is offered only once per start**, after 3 s. A deck connected later doesn't get it. (`src/plugin.ts`)
-- [ ] **`history.json` is barely validated:** any array is accepted. An invalid item may break drawing. (`src/plugin.ts`)
 
 ## Compatibility
 

@@ -19,3 +19,15 @@ test("reset alert only after a hit limit resets, until dismissed or resumed", ()
   l.add(R - 9e5, { used: 80, resetsAt: R });
   assert.equal(l.resetAlert("five", R + 1), false);
 });
+test("a dismissed reset alert stays dismissed after a restart", () => {
+  let saved: any, saves = 0;
+  const store = { load: () => saved ?? { samples: [], dismissed: {} }, save: (s: any) => { saved = structuredClone(s); saves++; } };
+  const q = new Quota(store);
+  q.add(R - 9e5, { used: 100, resetsAt: R });
+  q.dismissReset("five");
+  assert.equal(new Quota(store).resetAlert("five", R + 1), false);
+  const before = saves;
+  q.dismissReset("five");
+  q.add(R - 9e5 + 1, { used: 100, resetsAt: R });
+  assert.equal(saves, before);
+});

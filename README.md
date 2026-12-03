@@ -93,7 +93,7 @@ Dial 4 says "Cursor: Not set up" because Cursor isn't supported yet.
 
 ## Privacy
 
-The plugin keeps its data on your Mac. Claude Code sends it events over a private local socket that other accounts on your Mac can't reach, protected by a token. The plugin discards your prompts, commands and replies. In `~/.streamdeck-agents` it stores only its scripts, the token, a setup marker and up to 14 days of quota history.
+The plugin keeps its data on your Mac. Claude Code sends it events over a private local socket that other accounts on your Mac can't reach, protected by a token. The plugin discards your prompts, commands and replies. In `~/.streamdeck-agents` it stores only its scripts, the token, a setup marker, up to 14 days of quota history and which reset alerts you dismissed.
 
 ## Troubleshooting
 
